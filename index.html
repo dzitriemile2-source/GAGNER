@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAGNER V2 - En Direct</title>
+<style>
+  *{box-sizing:border-box;font-family:Arial,sans-serif}
+  body{margin:0;background:#0f172a;color:white;text-align:center;padding:15px}
+  h1{color:#facc15} .card{background:#1e293b;border-radius:15px;padding:20px;max-width:500px;margin:15px auto}
+  input{width:100%;padding:12px;border-radius:10px;border:none;margin:8px 0;font-size:16px}
+  button{width:100%;padding:13px;border:none;border-radius:10px;font-size:17px;font-weight:bold;cursor:pointer;margin-top:8px}
+  .btn-inscrire{background:#facc15;color:black} .btn-tirage{background:#22c55e;color:white}
+  .btn-relancer{background:#ef4444;color:white} .btn-admin{background:#3b82f6;color:white}
+  #roue{width:200px;height:200px;border-radius:50%;border:8px solid #facc15;margin:15px auto;display:flex;align-items:center;justify-content:center;font-size:48px;background:conic-gradient(#ef4444 0 25%,#facc15 0 50%,#22c55e 0 75%,#3b82f6 0 100%);transition:transform 3s cubic-bezier(.17,.67,.2,1)}
+  #resultat{font-size:24px;min-height:80px;background:#020617;border-radius:12px;padding:15px;margin-top:10px}
+  .personne{background:#334155;padding:8px 12px;border-radius:8px;margin:5px 0;display:flex;justify-content:space-between;text-align:left}
+  .badge{background:#facc15;color:black;padding:3px 10px;border-radius:20px;font-weight:bold}
+  #zoneAdmin{display:none} .live{color:#22c55e;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>🎉 GAGNER V2</h1>
+<p><span class="live">● EN DIRECT</span> - Tout le monde voit le tirage en même temps</p>
+<div>Personnes inscrites : <b id="nb" style="color:#facc15;font-size:30px">0</b></div>
+
+<div class="card">
+  <h2>📝 Inscription</h2>
+  <input id="nom" placeholder="Ton nom et prénom">
+  <button class="btn-inscrire" onclick="inscrire()">S'inscrire et tourner la roue</button>
+  <div id="roue">🎡</div>
+  <div id="monNumero">Ton numéro s'affichera ici</div>
+</div>
+
+<div class="card">
+  <h2>👑 Tirage en direct</h2>
+  <div id="resultat">En attente du tirage...</div>
+</div>
+
+<div class="card">
+  <h2>🔐 Zone Admin</h2>
+  <input id="mdp" type="password" placeholder="Mot de passe Admin">
+  <button class="btn-admin" onclick="debloquerAdmin()">Débloquer Admin</button>
+  <div id="zoneAdmin">
+    <button class="btn-tirage" onclick="tirage()">🎡 TIRER LE GAGNANT (pour tous)</button>
+    <button class="btn-relancer" onclick="relancer()">🔄 RELANCER</button>
+    <button onclick="effacer()" style="background:#475569;color:white">Effacer tout</button>
+  </div>
+</div>
+
+<div class="card"><h2>👥 Liste des inscrits</h2><div id="liste"></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, set, push, onValue, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+// TON CONFIG - DEJA MIS
+const firebaseConfig = {
+  apiKey: "AIzaSyAa14FO2twlcSZHjmw6q0j-wUQVi8Uqx9o",
+  authDomain: "gagner-a2439.firebaseapp.com",
+  databaseURL: "https://gagner-a2439-default-rtdb.firebaseio.com",
+  projectId: "gagner-a2439",
+  storageBucket: "gagner-a2439.firebasestorage.app",
+  messagingSenderId: "586161810919",
+  appId: "1:586161810919:web:2fec85ff518c855df1a142"
+};
+
+const MOT_DE_PASSE_ADMIN = "GAGNER2026";
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const refInscrits = ref(db, 'gagner/inscrits');
+const refTirage = ref(db, 'gagner/tirage');
+
+let inscrits = [];
+let numerosPris = new Set();
+
+onValue(refInscrits, (snap)=>{
+  const data = snap.val() || {};
+  inscrits = Object.values(data);
+  numerosPris = new Set(inscrits.map(p=>p.numero));
+  document.getElementById('nb').innerText = inscrits.length;
+  document.getElementById('liste').innerHTML = inscrits.length ? inscrits.map(p=>`<div class="personne"><span>${p.nom}</span><span class="badge">N° ${p.numero}</span></div>`).join('') : 'Aucun inscrit.';
+});
+
+onValue(refTirage, (snap)=>{
+  const t = snap.val();
+  if(!t) { document.getElementById('resultat').innerHTML='En attente du tirage...'; return; }
+  if(t.etat==='tourne'){ document.getElementById('resultat').innerHTML='🎡 La roue tourne...'; document.getElementById('roue').style.transform=`rotate(${360*8+Math.random()*360}deg)`; }
+  if(t.etat==='gagnant'){ document.getElementById('resultat').innerHTML=`🏆 <b>GAGNANT !</b><br>Numéro <b style="color:#facc15;font-size:32px">${t.numero}</b><br>Nom : <b>${t.nom}</b>`; }
+});
+
+window.inscrire = ()=>{
+  let nom = document.getElementById('nom').value.trim();
+  if(!nom) return alert('Écris ton nom !');
+  document.getElementById('roue').style.transform=`rotate(${360*5+Math.random()*360}deg)`;
+  setTimeout(()=>{
+    let num; do{ num=Math.floor(Math.random()*999)+1; }while(numerosPris.has(num));
+    push(refInscrits, {nom, numero:num});
+    document.getElementById('monNumero').innerHTML=`<b>${nom}</b>, ton numéro est : <b style="color:#facc15;font-size:28px">${num}</b>`;
+    document.getElementById('nom').value='';
+  },3000);
+};
+window.debloquerAdmin = ()=>{
+  if(document.getElementById('mdp').value === MOT_DE_PASSE_ADMIN){
+    document.getElementById('zoneAdmin').style.display='block';
+    alert('Admin débloqué !');
+  } else alert('Mot de passe faux !');
+};
+window.tirage = ()=>{
+  if(!inscrits.length) return alert('Aucun inscrit !');
+  set(refTirage, {etat:'tourne'});
+  setTimeout(()=>{
+    let g = inscrits[Math.floor(Math.random()*inscrits.length)];
+    set(refTirage, {etat:'gagnant', nom:g.nom, numero:g.numero});
+  },3000);
+};
+window.relancer = ()=>{ set(refTirage, null); setTimeout(()=>window.tirage(), 500); };
+window.effacer = ()=>{ if(confirm('Effacer tout ?')){ remove(refInscrits); set(refTirage, null); } };
+</script>
+</body>
+</html>
